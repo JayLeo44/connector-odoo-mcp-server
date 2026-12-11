@@ -11,8 +11,15 @@ from dotenv import load_dotenv
 # Carga el .env por ruta absoluta (raíz del proyecto), no por directorio de
 # trabajo: cuando Claude Desktop lanza este proceso (ej. vía wsl.exe), el cwd
 # no necesariamente es la carpeta del proyecto.
+#
+# ODOO_ENV_FILE permite apuntar este mismo codigo a una instancia Odoo
+# distinta sin duplicar el proyecto: cada registro de servidor MCP en
+# claude.json puede pasar un nombre de archivo .env.* propio (ej.
+# ".env.farmamia") via su bloque "env", sin que el secreto en si viaje
+# por claude.json -- solo el nombre de archivo.
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-load_dotenv(_PROJECT_ROOT / ".env")
+_ENV_FILE = os.environ.get("ODOO_ENV_FILE", ".env")
+load_dotenv(_PROJECT_ROOT / _ENV_FILE)
 
 
 class ConfigError(RuntimeError):
