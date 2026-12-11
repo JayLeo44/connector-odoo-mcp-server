@@ -1,4 +1,4 @@
-"""Tools MCP para Hojas de horas (account.analytic.line)."""
+"""Tools MCP para hojas de horas (account.analytic.line) sobre tareas."""
 
 from __future__ import annotations
 
@@ -47,3 +47,17 @@ def register(mcp: FastMCP, client: OdooClient) -> None:
             values["date"] = date
         new_id = client.create("account.analytic.line", values)
         return {"id": new_id, "task_id": task_id, "project_id": project_id, "status": "created"}
+
+    @mcp.tool()
+    def odoo_timesheet_delete(timesheet_id: int) -> dict[str, Any]:
+        """Elimina una línea de hoja de horas (account.analytic.line) por su ID.
+
+        Útil para corregir una imputación mal registrada (ej. tarea
+        equivocada u horas incorrectas) antes de volver a registrarla.
+
+        Args:
+            timesheet_id: ID del account.analytic.line a eliminar (lo
+                devuelve odoo_timesheet_create al crearlo).
+        """
+        ok = client.unlink("account.analytic.line", [timesheet_id])
+        return {"timesheet_id": timesheet_id, "deleted": ok}
