@@ -2,6 +2,10 @@
 
 Pensado para integrarse con tareas programadas de Cowork: permite que
 Claude cree/actualice tareas en Odoo como resultado de flujos automatizados.
+
+El chatter (mensajes/notas) y las hojas de horas de una tarea viven en
+mail.py y timesheets.py respectivamente, no acá -- cada módulo cubre un
+solo modelo/concern de Odoo.
 """
 
 from __future__ import annotations
@@ -63,6 +67,23 @@ def register(mcp: FastMCP, client: OdooClient) -> None:
         return client.search_read("project.task", domain, TASK_FIELDS, limit=limit)
 
     @mcp.tool()
+    def odoo_project_read_task(task_id: int) -> dict[str, Any]:
+        """Lee una tarea (project.task) por su ID exacto.
+
+        A diferencia de odoo_project_list_tasks (que solo filtra por
+        proyecto/asignado/etapa, no por ID), esto trae una tarea puntual
+        sin tener que adivinar en qué proyecto vive ni paginar listados
+        grandes.
+
+        Args:
+            task_id: ID exacto de la tarea.
+        """
+        rows = client.read("project.task", [task_id], TASK_FIELDS)
+        if not rows:
+            raise ValueError(f"No se encontró la tarea {task_id}.")
+        return rows[0]
+
+    @mcp.tool()
     def odoo_project_create_task(
         name: str,
         project_id: int,
@@ -105,73 +126,3 @@ def register(mcp: FastMCP, client: OdooClient) -> None:
         """
         ok = client.write("project.task", [task_id], values)
         return {"id": task_id, "updated": ok}
-
-    @mcp.tool()
-    def odoo_project_post_message(
-        task_id: int,
-        body: str,
-        as_note: bool = False,
-        mention_partner_ids: list[int] | None = None,
-    ) -> dict[str, Any]:
-        """Publica un mensaje en el chatter (mail.thread) de una tarea.
-
-        Usa message_post, NO el campo description -- es el hilo de
-        seguimiento/bitácora de la tarea, no su descripción.
-
-        Args:
-            task_id: ID de la tarea (project.task) donde publicar.
-            body: texto del mensaje. Se envía tal cual (texto plano con
-                saltos de línea reales); esta instancia de Odoo no
-                renderiza HTML embebido en el body del chatter -- las
-                etiquetas aparecen literales.
-            as_note: True para registrarlo como "Nota" interna (no
-                notifica a los seguidores) en vez de "Mensaje" (default
-                False), igual que el botón "Registrar nota" del chatter.
-            mention_partner_ids: IDs de res.partner (obtenidos con
-                odoo_search_partner) a etiquetar/notificar en el mensaje.
-                Se agregan como destinatarios reales (partner_ids de
-                message_post) y su "@Nombre" se añade al final del body.
-        """
-        final_body = body
-        if mention_partner_ids:
-            partners = client.read("res.partner", mention_partner_ids, ["id", "name"])
-            names = " ".join(f"@{p['name']}" for p in partners)
-            final_body = f"{body}\n\n{names}" if body else names
-
-        kwargs: dict[str, Any] = {"body": final_body}
-        if as_note:
-            kwargs["message_type"] = "comment"
-            kwargs["subtype_xmlid"] = "mail.mt_note"
-        if mention_partner_ids:
-            kwargs["partner_ids"] = mention_partner_ids
-        message_id = client.execute_kw(
-            "project.task", "message_post", [[task_id]], kwargs
-        )
-        return {
-            "task_id": task_id,
-            "message_id": message_id,
-            "mentioned_partner_ids": mention_partner_ids or [],
-        }
-
-    @mcp.tool()
-    def odoo_project_read_messages(task_id: int, limit: int = 20) -> list[dict[str, Any]]:
-        """Lee los mensajes y notas del chatter (mail.message) de una tarea.
-
-        Útil para revisar lo ya publicado antes de agregar un nuevo
-        mensaje, evitar duplicados, o hacer un review de lo reportado
-        en una tarea sin salir de Claude.
-
-        Args:
-            task_id: ID de la tarea (project.task) cuyo chatter se lee.
-            limit: máximo de mensajes a devolver, más recientes primero
-                (default 20).
-        """
-        domain = [
-            ("model", "=", "project.task"),
-            ("res_id", "=", task_id),
-            ("message_type", "!=", "notification"),
-        ]
-        fields = ["id", "author_id", "date", "body", "message_type", "subtype_id"]
-        return client.search_read(
-            "mail.message", domain, fields, limit=limit, order="date desc"
-        )
