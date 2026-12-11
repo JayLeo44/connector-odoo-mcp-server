@@ -1,9 +1,9 @@
 """Punto de entrada del servidor MCP odoo-mcp-server.
 
 Arranca un servidor MCP (stdio) que expone tools para interactuar con
-Odoo vía XML-RPC. Las tools están agrupadas por módulo de Odoo en
-``tools/`` (CRM, Ventas, Inventario, Compras, Proyectos/Tareas, Hojas de
-horas, Contactos y chatter) y se registran en ``main()``.
+Odoo (CRM, Ventas, Inventario, Compras, Proyectos/Tareas, Hojas de horas,
+Contactos, Chatter, Knowledge) vía XML-RPC. Cada módulo de tools/ cubre un
+solo modelo/concern de Odoo.
 """
 
 from __future__ import annotations
@@ -16,12 +16,15 @@ from .config import ConfigError, OdooConfig
 from .odoo_client import OdooClient
 from .tools import (
     crm,
+    generic,
     inventory,
+    knowledge,
     mail,
     partners,
     projects,
     purchase,
     sales,
+    stock,
     timesheets,
 )
 
@@ -56,7 +59,19 @@ def main() -> None:
     global _client
     _client = client
 
-    for module in (crm, sales, inventory, purchase, projects, timesheets, partners, mail):
+    for module in (
+        crm,
+        sales,
+        inventory,
+        purchase,
+        projects,
+        timesheets,
+        partners,
+        mail,
+        knowledge,
+        stock,
+        generic,
+    ):
         module.register(mcp, client)
 
     mcp.run()
