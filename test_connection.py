@@ -7,6 +7,13 @@ Uso:
 from odoo_mcp.config import ConfigError, OdooConfig
 from odoo_mcp.odoo_client import OdooAuthError, OdooClient
 
+# Módulos de Odoo que las distintas tools de este conector asumen
+# instalados. No todas las instancias tienen todo (ej. una instancia sin
+# hr_timesheet no puede usar odoo_timesheet_create) -- mejor avisarlo acá
+# de entrada que dejar que cada tool falle más adelante con un error
+# críptico de modelo inexistente.
+REQUIRED_MODULES = ["crm", "sale", "project", "hr_timesheet", "stock", "purchase"]
+
 
 def main() -> None:
     try:
@@ -36,36 +43,32 @@ def main() -> None:
         print(f"[auth] {e}")
         return
 
-    partners = client.search_read("res.partner", fields=["id"], limit=1)
+    partners = client.search_read("res.partner", limit=1)
     print(f"OK — acceso a datos confirmado (res.partner: {len(partners)} registro(s) leído(s)).")
 
-    # Módulos de Odoo que requieren las tools del MCP.
-    required = {
-        "crm": "CRM (crm.lead)",
-        "sale": "Ventas (sale.order)",
-        "project": "Proyectos/Tareas",
-        "hr_timesheet": "Hojas de horas (odoo_timesheet_create)",
-        "stock": "Inventario (qty_available)",
-        "purchase": "Compras (purchase.order)",
-    }
     installed = {
-        m["name"]
-        for m in client.search_read(
+        row["name"]
+        for row in client.search_read(
             "ir.module.module",
-            [("name", "in", list(required)), ("state", "=", "installed")],
-            fields=["name"],
-            limit=len(required),
+            [("name", "in", REQUIRED_MODULES), ("state", "=", "installed")],
+            ["name"],
         )
     }
-    missing = [m for m in required if m not in installed]
-    for name, label in required.items():
-        print(f"  {'OK' if name in installed else '--'} {name:<13} {label}")
-
+    print("\nMódulos requeridos por las tools de este conector:")
+    missing = []
+    for name in REQUIRED_MODULES:
+        if name in installed:
+            print(f"  OK  {name}")
+        else:
+            print(f"  --  {name} (no instalado)")
+            missing.append(name)
     if missing:
-        print(f"\nConexión OK, pero faltan módulos: {', '.join(missing)}. "
-              "Las tools que dependen de ellos fallarán en esta base.")
-    else:
-        print("\nTodo funcionando correctamente.")
+        print(
+            f"\nAviso: {', '.join(missing)} no está(n) instalado(s) en esta "
+            "instancia -- las tools que dependen de ellos van a fallar."
+        )
+
+    print("\nTodo funcionando correctamente.")
 
 
 if __name__ == "__main__":
