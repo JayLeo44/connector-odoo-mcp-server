@@ -7,3 +7,9 @@ dist/
 build/
 *.egg-info/
 .DS_Store
+
+.env*
+!.env.example
+ssh_ro/.env.ssh
+ssh_ro/known_hosts
+Claude outputs/

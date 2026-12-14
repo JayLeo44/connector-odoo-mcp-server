@@ -1,4 +1,4 @@
-"""Tools MCP para Inventario (product.product / stock)."""
+"""Tools MCP para Inventario (product.product)."""
 
 from __future__ import annotations
 
