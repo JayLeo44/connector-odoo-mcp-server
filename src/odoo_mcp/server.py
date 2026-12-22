@@ -2,7 +2,7 @@
 
 Arranca un servidor MCP (stdio) que expone tools para interactuar con
 Odoo (CRM, Ventas, Inventario, Compras, Proyectos/Tareas, Hojas de horas,
-Contactos, Chatter, Knowledge) vía XML-RPC. Cada módulo de tools/ cubre un
+Contactos, Chatter, Knowledge, Helpdesk) vía XML-RPC. Cada módulo de tools/ cubre un
 solo modelo/concern de Odoo.
 """
 
@@ -17,6 +17,7 @@ from .odoo_client import OdooClient
 from .tools import (
     crm,
     generic,
+    helpdesk,
     inventory,
     knowledge,
     mail,
@@ -65,6 +66,7 @@ def main() -> None:
         inventory,
         purchase,
         projects,
+        helpdesk,
         timesheets,
         partners,
         mail,
